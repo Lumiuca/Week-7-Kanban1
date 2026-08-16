@@ -1,0 +1,1638 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KanbanOS · Gestor de Proyectos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#0a0e14;
+    --panel:#121826;
+    --panel-2:#17202f;
+    --panel-3:#1c2536;
+    --line:#26324a;
+    --line-soft:#2f3c58;
+    --text:#e7ecf5;
+    --text-dim:#8993a6;
+    --text-faint:#5b6478;
+    --teal:#35c7be;
+    --amber:#f2a93b;
+    --red:#e15b4b;
+    --violet:#9b7ede;
+
+    --st-todo:#f2c94c;
+    --st-progress:#6e93c7;
+    --st-review:#f2994a;
+    --st-done:#27ae60;
+
+    --radius:10px;
+    --radius-sm:6px;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(ellipse at top left, rgba(53,199,190,0.06), transparent 45%),
+      radial-gradient(ellipse at bottom right, rgba(242,169,59,0.05), transparent 55%),
+      repeating-linear-gradient(135deg, rgba(255,255,255,0.012) 0px, rgba(255,255,255,0.012) 1px, transparent 1px, transparent 26px),
+      var(--bg);
+    color:var(--text);
+    font-family:'Inter', sans-serif;
+    min-height:100vh;
+  }
+  h1,h2,h3{ font-family:'Rajdhani', sans-serif; margin:0; }
+  button{ font-family:'Inter', sans-serif; cursor:pointer; }
+  input,select,textarea{ font-family:'Inter', sans-serif; }
+  ::-webkit-scrollbar{ height:8px; width:8px; }
+  ::-webkit-scrollbar-thumb{ background:var(--line); border-radius:4px; }
+  ::-webkit-scrollbar-track{ background:transparent; }
+  .mono{ font-family:'JetBrains Mono', monospace; }
+  .hidden{ display:none !important; }
+
+  /* ===================== BOTONES ===================== */
+  .btn{
+    display:inline-flex; align-items:center; gap:7px;
+    padding:9px 16px;
+    border-radius:8px;
+    border:1px solid var(--line);
+    background:var(--panel-2);
+    color:var(--text);
+    font-size:13px; font-weight:600;
+    transition:.15s ease;
+  }
+  .btn:hover{ border-color:var(--line-soft); transform:translateY(-1px); }
+  .btn:active{ transform:translateY(0); }
+  .btn svg{ width:15px; height:15px; flex:none; }
+  .btn-primary{
+    background:linear-gradient(135deg, var(--teal), #2aa39c);
+    border-color:transparent;
+    color:#04211f;
+  }
+  .btn-primary:hover{ filter:brightness(1.08); }
+  .btn-danger{ background:rgba(225,91,75,0.12); border-color:rgba(225,91,75,0.35); color:#ff8a76; }
+  .btn-danger:hover{ background:rgba(225,91,75,0.2); }
+  .btn-ghost{ background:transparent; border-color:var(--line); color:var(--text-dim); padding:7px 10px; }
+  .btn-icon{ padding:8px; }
+  .btn-sm{ padding:6px 11px; font-size:12px; }
+
+  /* ===================== APP HEADER ===================== */
+  .app-header{
+    position:sticky; top:0; z-index:20;
+    display:flex; align-items:center; justify-content:space-between;
+    gap:16px; flex-wrap:wrap;
+    padding:16px 32px;
+    background:rgba(10,14,20,0.85);
+    backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line);
+  }
+  .brand{ display:flex; align-items:center; gap:10px; }
+  .brand-mark{
+    width:34px; height:34px; border-radius:8px;
+    background:linear-gradient(135deg, var(--teal), var(--amber));
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Rajdhani',sans-serif; font-weight:700; color:#0a0e14; font-size:15px;
+  }
+  .brand-title{ font-size:19px; font-weight:700; letter-spacing:.3px; }
+  .brand-sub{ font-size:10.5px; color:var(--text-faint); letter-spacing:1.5px; text-transform:uppercase; font-family:'JetBrains Mono',monospace; }
+
+  .header-right{ display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
+  .live-clock{
+    font-family:'JetBrains Mono', monospace;
+    font-size:13px; color:var(--teal);
+    background:var(--panel); border:1px solid var(--line);
+    padding:8px 12px; border-radius:8px;
+    display:flex; flex-direction:column; align-items:flex-end; line-height:1.3;
+  }
+  .live-clock .d{ font-size:9.5px; color:var(--text-faint); letter-spacing:1px; text-transform:uppercase;}
+
+  .backend-pill{
+    display:flex; align-items:center; gap:8px;
+    background:var(--panel); border:1px solid var(--line); border-radius:20px;
+    padding:8px 14px; font-size:12px; font-weight:600; color:var(--text-dim);
+    transition:.15s;
+  }
+  .backend-pill:hover{ border-color:var(--line-soft); color:var(--text); }
+  .backend-dot{ width:8px; height:8px; border-radius:50%; background:var(--text-faint); flex:none; transition:.2s; }
+  .backend-dot.connected{ background:var(--st-done); box-shadow:0 0 0 3px rgba(39,174,96,0.18); }
+  .backend-dot.syncing{ background:var(--amber); animation:pulseDot 1s ease infinite; }
+  @keyframes pulseDot{ 0%,100%{ opacity:1; transform:scale(1);} 50%{ opacity:.5; transform:scale(1.3);} }
+
+  /* ===================== VISTA PROYECTOS ===================== */
+  .view{ padding:28px 32px 60px; max-width:1400px; margin:0 auto; }
+  .view-title-row{ display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:22px; flex-wrap:wrap; gap:14px;}
+  .view-title{ font-size:24px; font-weight:700; }
+  .view-desc{ font-size:13px; color:var(--text-dim); margin-top:4px; }
+
+  .projects-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(280px, 1fr));
+    gap:18px;
+  }
+  .project-card{
+    position:relative;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:18px;
+    overflow:hidden;
+    transition:.15s ease;
+    cursor:pointer;
+  }
+  .project-card:hover{ transform:translateY(-2px); border-color:var(--line-soft); box-shadow:0 12px 24px rgba(0,0,0,0.28); }
+  .project-card::before{
+    content:"";
+    position:absolute; top:0; left:0; right:0; height:4px;
+    background:var(--pcolor, var(--teal));
+  }
+  .project-card-top{ display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-top:6px;}
+  .project-name{ font-size:18px; font-weight:700; }
+  .project-sub{ font-size:12.5px; color:var(--text-dim); margin-top:2px; }
+  .project-actions{ display:flex; gap:6px; flex:none; }
+  .icon-btn{
+    width:28px; height:28px; border-radius:6px; border:1px solid var(--line);
+    background:var(--panel-2); display:flex; align-items:center; justify-content:center;
+    color:var(--text-faint); transition:.12s;
+  }
+  .icon-btn:hover{ color:var(--text); border-color:var(--line-soft); }
+  .icon-btn svg{ width:14px; height:14px; }
+
+  .project-meta-row{ display:flex; gap:16px; margin:16px 0 12px; flex-wrap:wrap; }
+  .project-meta{ font-family:'JetBrains Mono', monospace; font-size:11px; color:var(--text-faint); }
+  .project-meta b{ color:var(--text); font-size:14px; display:block; font-family:'Rajdhani',sans-serif; }
+
+  .project-progress-row{ display:flex; align-items:center; gap:10px; }
+  .project-progress-track{ flex:1; height:6px; border-radius:3px; background:rgba(255,255,255,0.06); overflow:hidden; }
+  .project-progress-fill{ height:100%; border-radius:3px; background:var(--pcolor, var(--teal)); transition:width .3s ease; }
+  .project-progress-pct{ font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--text); min-width:34px; text-align:right; }
+
+  .new-project-card{
+    border:1.5px dashed var(--line-soft);
+    border-radius:var(--radius);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:8px; min-height:170px;
+    color:var(--text-faint);
+    background:rgba(255,255,255,0.015);
+    transition:.15s;
+  }
+  .new-project-card:hover{ color:var(--teal); border-color:var(--teal); background:rgba(53,199,190,0.04); }
+  .new-project-card svg{ width:26px; height:26px; }
+
+  .empty-state{ text-align:center; padding:60px 20px; color:var(--text-faint); }
+  .empty-state svg{ width:44px; height:44px; margin-bottom:14px; opacity:.5; }
+
+  /* ===================== VISTA TABLERO ===================== */
+  .board-header{
+    position:sticky; top:69px; z-index:15;
+    background:rgba(10,14,20,0.9); backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line);
+    padding:16px 32px;
+  }
+  .board-header-top{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; justify-content:space-between; }
+  .board-title-block{ display:flex; align-items:center; gap:12px; }
+  .board-color-dot{ width:12px; height:12px; border-radius:50%; background:var(--pcolor, var(--teal)); box-shadow:0 0 0 3px rgba(255,255,255,0.04); flex:none;}
+  .board-title{ font-size:20px; font-weight:700; }
+  .board-sub{ font-size:12px; color:var(--text-faint); font-family:'JetBrains Mono', monospace; margin-top:2px;}
+
+  .board-toolbar{
+    display:flex; gap:10px; flex-wrap:wrap; align-items:center;
+    margin-top:14px;
+  }
+  .search-box{
+    display:flex; align-items:center; gap:8px;
+    background:var(--panel); border:1px solid var(--line); border-radius:8px;
+    padding:8px 12px; min-width:220px; flex:1 1 220px;
+  }
+  .search-box svg{ width:14px; height:14px; color:var(--text-faint); flex:none;}
+  .search-box input{ background:transparent; border:none; outline:none; color:var(--text); font-size:13px; width:100%;}
+  select.select-input{
+    background:var(--panel); border:1px solid var(--line); border-radius:8px;
+    color:var(--text); font-size:13px; padding:8px 10px; outline:none;
+  }
+
+  .stats-strip{
+    display:flex; gap:12px; flex-wrap:wrap; margin-top:14px;
+  }
+  .stat-chip{
+    background:var(--panel); border:1px solid var(--line); border-radius:8px;
+    padding:9px 14px; min-width:110px; flex:1;
+  }
+  .stat-chip .n{ font-family:'Rajdhani',sans-serif; font-weight:700; font-size:20px; }
+  .stat-chip .l{ font-family:'JetBrains Mono',monospace; font-size:9.5px; letter-spacing:.8px; text-transform:uppercase; color:var(--text-faint); margin-top:3px;}
+  .stat-chip.global .n{ color:var(--teal); }
+
+  /* ===================== COLUMNAS ===================== */
+  .board{
+    display:flex; gap:16px;
+    padding:20px 32px 60px;
+    overflow-x:auto;
+    align-items:flex-start;
+  }
+  .column{
+    flex:1 0 300px; max-width:340px; min-width:280px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    display:flex; flex-direction:column;
+  }
+  .column.dragover{ border-color:var(--teal); box-shadow:0 0 0 1px var(--teal) inset; }
+  .column-head{ padding:14px 14px 12px; border-bottom:1px solid var(--line); }
+  .column-head-top{ display:flex; align-items:center; justify-content:space-between; }
+  .column-title{ display:flex; align-items:center; gap:8px; font-size:15px; font-weight:700; }
+  .col-dot{ width:9px; height:9px; border-radius:50%; flex:none; }
+  .column-count{ font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--text-faint); background:rgba(255,255,255,0.05); padding:2px 8px; border-radius:10px;}
+  .column-progress-track{ height:4px; border-radius:2px; background:rgba(255,255,255,0.06); margin-top:10px; overflow:hidden;}
+  .column-progress-fill{ height:100%; border-radius:2px; }
+  .column-pct{ font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--text-faint); margin-top:5px;}
+
+  .cards-list{ padding:12px; display:flex; flex-direction:column; gap:10px; min-height:80px; }
+
+  .card{
+    position:relative;
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    border-left:3px solid var(--ccolor, var(--teal));
+    border-radius:8px;
+    padding:12px 12px 11px 14px;
+    cursor:grab;
+    transition:transform .12s ease, border-color .12s ease, opacity .12s;
+  }
+  .card:hover{ transform:translateY(-1px); border-color:var(--line-soft); }
+  .card.dragging{ opacity:.4; }
+  .card.hidden-filtered{ display:none; }
+
+  .card-top{ display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .card-code{ font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--text-faint); }
+  .card-status-pill{
+    font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:.4px; text-transform:uppercase;
+    padding:2px 7px; border-radius:3px; color:#0a0e14; font-weight:600;
+    background:var(--ccolor, var(--teal));
+  }
+  .card-title{ font-size:13.5px; font-weight:600; margin:8px 0 5px; line-height:1.35; }
+  .card-desc{ font-size:11.5px; color:var(--text-dim); line-height:1.4; margin-bottom:9px;
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;}
+
+  .card-tags{ display:flex; flex-wrap:wrap; gap:5px; margin-bottom:9px; }
+  .tag-pill{ font-size:9.5px; font-weight:600; padding:2px 8px; border-radius:10px; background:rgba(155,126,222,0.15); color:var(--violet); border:1px solid rgba(155,126,222,0.3);}
+
+  .card-checklist-mini{ display:flex; align-items:center; gap:8px; margin-bottom:9px; }
+  .card-checklist-track{ flex:1; height:4px; border-radius:2px; background:rgba(255,255,255,0.06); overflow:hidden;}
+  .card-checklist-fill{ height:100%; background:var(--teal); border-radius:2px; }
+  .card-checklist-txt{ font-family:'JetBrains Mono',monospace; font-size:9.5px; color:var(--text-faint); white-space:nowrap;}
+
+  .card-bottom{ display:flex; justify-content:space-between; align-items:center; padding-top:8px; border-top:1px dashed var(--line); gap:6px;}
+  .card-sprint{ font-family:'JetBrains Mono',monospace; font-size:9.5px; color:var(--teal); background:rgba(53,199,190,0.1); padding:2px 7px; border-radius:8px;}
+  .card-resp{ display:flex; align-items:center; gap:6px; }
+  .avatar{
+    width:20px; height:20px; border-radius:50%; background:var(--panel-3);
+    border:1px solid var(--line); font-size:9px; font-weight:700;
+    display:flex; align-items:center; justify-content:center; color:var(--text-dim); flex:none;
+  }
+  .card-resp-name{ font-size:10.5px; color:var(--text-dim); max-width:90px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+
+  .add-card-btn{
+    margin:2px 12px 14px; padding:10px; border-radius:8px;
+    border:1.5px dashed var(--line-soft); background:transparent; color:var(--text-faint);
+    font-size:12.5px; font-weight:600; display:flex; align-items:center; justify-content:center; gap:6px;
+    transition:.15s;
+  }
+  .add-card-btn:hover{ color:var(--teal); border-color:var(--teal); background:rgba(53,199,190,0.04); }
+  .add-card-btn svg{ width:13px; height:13px; }
+
+  /* ===================== MODALES ===================== */
+  .modal-backdrop{
+    position:fixed; inset:0; background:rgba(5,7,11,0.72);
+    display:flex; align-items:center; justify-content:center;
+    z-index:100; padding:20px; backdrop-filter:blur(3px);
+    animation:fadeIn .15s ease;
+  }
+  @keyframes fadeIn{ from{opacity:0;} to{opacity:1;} }
+  .modal{
+    background:var(--panel); border:1px solid var(--line); border-radius:14px;
+    width:100%; max-width:520px; max-height:88vh; overflow-y:auto;
+    box-shadow:0 24px 60px rgba(0,0,0,0.5);
+    animation:slideUp .18s ease;
+  }
+  @keyframes slideUp{ from{ transform:translateY(14px); opacity:0;} to{ transform:translateY(0); opacity:1;} }
+  .modal.modal-wide{ max-width:640px; }
+  .modal-head{
+    display:flex; justify-content:space-between; align-items:flex-start;
+    padding:20px 22px 14px; border-bottom:1px solid var(--line);
+    position:sticky; top:0; background:var(--panel); z-index:2;
+  }
+  .modal-head h2{ font-size:18px; }
+  .modal-head .sub{ font-size:11.5px; color:var(--text-faint); margin-top:3px; font-family:'JetBrains Mono',monospace;}
+  .modal-close{ background:transparent; border:none; color:var(--text-faint); font-size:18px; padding:4px; line-height:1;}
+  .modal-close:hover{ color:var(--text); }
+  .modal-body{ padding:20px 22px; display:flex; flex-direction:column; gap:16px; }
+  .modal-foot{ padding:16px 22px 20px; display:flex; justify-content:flex-end; gap:10px; border-top:1px solid var(--line);}
+
+  .field{ display:flex; flex-direction:column; gap:6px; }
+  .field label{ font-size:11.5px; font-weight:600; color:var(--text-dim); text-transform:uppercase; letter-spacing:.4px;}
+  .field input[type=text], .field input[type=color], .field textarea, .field select{
+    background:var(--panel-2); border:1px solid var(--line); border-radius:8px;
+    padding:10px 12px; color:var(--text); font-size:13.5px; outline:none; width:100%;
+    transition:border-color .12s;
+  }
+  .field input[type=text]:focus, .field textarea:focus, .field select:focus{ border-color:var(--teal); }
+  .field textarea{ resize:vertical; min-height:70px; font-family:'Inter',sans-serif; }
+  .field-row{ display:flex; gap:12px; flex-wrap:wrap; }
+  .field-row .field{ flex:1; min-width:140px; }
+  .field input[type=color]{ padding:4px; height:40px; cursor:pointer; }
+  .hint{ font-size:10.5px; color:var(--text-faint); }
+
+  /* Detalle de tarjeta */
+  .detail-progress-row{ display:flex; align-items:center; gap:10px; }
+  .detail-progress-track{ flex:1; height:8px; border-radius:4px; background:rgba(255,255,255,0.06); overflow:hidden;}
+  .detail-progress-fill{ height:100%; border-radius:4px; background:var(--teal); transition:width .25s ease; }
+  .detail-progress-pct{ font-family:'JetBrains Mono',monospace; font-size:13px; min-width:38px; text-align:right; }
+
+  .checklist-item{ display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:7px; background:var(--panel-2); border:1px solid var(--line);}
+  .checklist-item input[type=checkbox]{ width:16px; height:16px; accent-color:var(--teal); flex:none; cursor:pointer;}
+  .checklist-item span{ font-size:12.5px; flex:1; }
+  .checklist-item.checked span{ color:var(--text-faint); text-decoration:line-through; }
+  .checklist-locked{ opacity:.6; }
+  .checklist-wrap{ display:flex; flex-direction:column; gap:7px; }
+
+  .status-select-row{ display:flex; gap:8px; flex-wrap:wrap; }
+  .status-opt{
+    flex:1; min-width:90px; text-align:center; padding:9px 6px; border-radius:8px; border:1.5px solid var(--line);
+    font-size:11.5px; font-weight:700; color:var(--text-dim); background:var(--panel-2); transition:.12s;
+  }
+  .status-opt.active{ color:#0a0e14; border-color:transparent; }
+
+  .detail-meta-grid{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .detail-meta-grid .k{ font-size:10px; text-transform:uppercase; letter-spacing:.5px; color:var(--text-faint); font-family:'JetBrains Mono',monospace;}
+  .detail-meta-grid .v{ font-size:13px; margin-top:3px; }
+
+  /* ===================== PANEL DE ACTIVIDAD ===================== */
+  .activity-panel{
+    position:fixed; top:0; right:-360px; width:340px; height:100%;
+    background:var(--panel); border-left:1px solid var(--line);
+    z-index:90; transition:right .22s ease; display:flex; flex-direction:column;
+    box-shadow:-14px 0 40px rgba(0,0,0,0.3);
+  }
+  .activity-panel.open{ right:0; }
+  .activity-head{ padding:18px 20px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center;}
+  .activity-list{ padding:14px 16px; overflow-y:auto; display:flex; flex-direction:column; gap:10px; flex:1; }
+  .activity-item{ display:flex; gap:10px; padding:10px; background:var(--panel-2); border:1px solid var(--line); border-radius:8px;}
+  .activity-dot{ width:8px; height:8px; border-radius:50%; margin-top:4px; flex:none; }
+  .activity-msg{ font-size:12px; line-height:1.4; }
+  .activity-time{ font-family:'JetBrains Mono',monospace; font-size:9.5px; color:var(--text-faint); margin-top:3px;}
+  .activity-fab{
+    position:fixed; bottom:22px; right:22px; z-index:80;
+    width:50px; height:50px; border-radius:50%; border:1px solid var(--line);
+    background:var(--panel); display:flex; align-items:center; justify-content:center;
+    box-shadow:0 10px 26px rgba(0,0,0,0.4); color:var(--teal);
+  }
+  .activity-fab svg{ width:20px; height:20px; }
+  .activity-fab .badge{
+    position:absolute; top:-4px; right:-4px; background:var(--red); color:#fff;
+    font-size:9px; font-weight:700; border-radius:10px; padding:1px 5px; font-family:'JetBrains Mono',monospace;
+  }
+
+  /* ===================== TOAST ===================== */
+  #toastWrap{ position:fixed; bottom:22px; left:22px; z-index:200; display:flex; flex-direction:column; gap:8px; }
+  .toast{
+    background:var(--panel-3); border:1px solid var(--line-soft); border-left:3px solid var(--teal);
+    padding:10px 14px; border-radius:8px; font-size:12.5px; color:var(--text);
+    box-shadow:0 10px 24px rgba(0,0,0,0.35); animation:toastIn .18s ease;
+    max-width:280px;
+  }
+  @keyframes toastIn{ from{ transform:translateX(-14px); opacity:0;} to{ transform:translateX(0); opacity:1;} }
+
+  @media (max-width:720px){
+    .app-header, .view, .board-header, .board{ padding-left:16px; padding-right:16px; }
+    .board-header{ top:64px; }
+    .activity-panel{ width:88%; right:-100%; }
+    .column{ min-width:260px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===================== HEADER ===================== -->
+<header class="app-header">
+  <div class="brand">
+    <div class="brand-mark">K</div>
+    <div>
+      <div class="brand-title">KanbanOS</div>
+      <div class="brand-sub">Gestor de Proyectos</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <button class="backend-pill" id="btnBackendModal" title="Conectar backend de Google Sheets">
+      <span class="backend-dot" id="backendDot"></span>
+      <span id="backendLabel">Sin backend (local)</span>
+    </button>
+    <div class="live-clock">
+      <span id="clockTime">--:--:--</span>
+      <span class="d" id="clockDate">-- --- ----</span>
+    </div>
+  </div>
+</header>
+
+<!-- ===================== VISTA: PROYECTOS ===================== -->
+<main class="view" id="viewProjects">
+  <div class="view-title-row">
+    <div>
+      <div class="view-title">Mis proyectos</div>
+      <div class="view-desc">Selecciona un proyecto para abrir su tablero, o crea uno nuevo.</div>
+    </div>
+    <button class="btn btn-primary" id="btnNewProject">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+      Nuevo proyecto
+    </button>
+  </div>
+  <div class="projects-grid" id="projectsGrid"></div>
+</main>
+
+<!-- ===================== VISTA: TABLERO ===================== -->
+<div id="viewBoard" class="hidden">
+  <div class="board-header">
+    <div class="board-header-top">
+      <div class="board-title-block">
+        <button class="btn btn-ghost btn-sm" id="btnBackProjects">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" style="width:14px;height:14px;"><path d="M15 18l-6-6 6-6"/></svg>
+          Proyectos
+        </button>
+        <span class="board-color-dot" id="boardColorDot"></span>
+        <div>
+          <div class="board-title" id="boardTitle">—</div>
+          <div class="board-sub" id="boardSub">—</div>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-ghost btn-sm" id="btnExportXls">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="width:14px;height:14px;"><path d="M14 3v5h5M6 3h8l5 5v13H6z"/><path d="M9.5 12l5 6M14.5 12l-5 6"/></svg>
+          Exportar XLS
+        </button>
+      </div>
+    </div>
+
+    <div class="board-toolbar">
+      <div class="search-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+        <input type="text" id="searchInput" placeholder="Buscar por título o código…">
+      </div>
+      <select class="select-input" id="sprintFilter"></select>
+      <button class="btn btn-ghost btn-sm" id="btnAllSprints">Ver todos los sprints</button>
+    </div>
+
+    <div class="stats-strip" id="statsStrip"></div>
+  </div>
+
+  <div class="board" id="boardCols"></div>
+</div>
+
+<!-- ===================== PANEL DE ACTIVIDAD ===================== -->
+<button class="activity-fab hidden" id="activityFab">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>
+  <span class="badge hidden" id="activityBadge">0</span>
+</button>
+<aside class="activity-panel" id="activityPanel">
+  <div class="activity-head">
+    <h3>Actividad reciente</h3>
+    <button class="modal-close" id="btnCloseActivity">✕</button>
+  </div>
+  <div class="activity-list" id="activityList"></div>
+</aside>
+
+<!-- ===================== MODALES ===================== -->
+<div id="modalRoot"></div>
+<div id="toastWrap"></div>
+
+<script>
+/* ============================================================
+   ESTADO Y PERSISTENCIA
+============================================================ */
+const STORAGE_KEY = "kanbanos_data_v1";
+const COLUMNS = [
+  { id:"todo",     name:"Por hacer",   color:"var(--st-todo)",     hex:"#f2c94c" },
+  { id:"progress", name:"En progreso", color:"var(--st-progress)", hex:null }, // usa color del proyecto
+  { id:"review",   name:"En revisión", color:"var(--st-review)",   hex:"#f2994a" },
+  { id:"done",     name:"Hecho",       color:"var(--st-done)",     hex:"#27ae60" },
+];
+
+let state = {
+  projects: [],
+  currentProjectId: null,
+};
+
+/* ============================================================
+   BACKEND (Google Apps Script + Google Sheets)
+   API_URL se guarda solo en este navegador (no son datos de la
+   app, es la dirección del backend compartido por el equipo).
+============================================================ */
+const API_URL_KEY = "kanbanos_api_url";
+let API_URL = localStorage.getItem(API_URL_KEY) || "";
+let modalOpenFlag = false;
+let pollTimer = null;
+let syncing = false;
+
+function setSyncing(v){
+  syncing = v;
+  const dot = document.getElementById("backendDot");
+  if(dot) dot.classList.toggle("syncing", v);
+}
+
+async function apiCall(action, payload){
+  if(!API_URL) return null;
+  try{
+    setSyncing(true);
+    const res = await fetch(API_URL, {
+      method:"POST",
+      headers:{ "Content-Type":"text/plain;charset=utf-8" }, // evita preflight CORS
+      body: JSON.stringify({ action, payload }),
+    });
+    const data = await res.json();
+    if(data.error){ toast("Backend: " + data.error); return null; }
+    return data;
+  }catch(err){
+    toast("Sin conexión con el backend. Cambio guardado solo en este navegador.");
+    return null;
+  }finally{
+    setSyncing(false);
+  }
+}
+
+async function apiGetState(){
+  if(!API_URL) return null;
+  const res = await fetch(API_URL + "?action=getState");
+  return res.json();
+}
+
+/** Sincroniza una acción con el backend y, si responde, adopta el
+ *  estado canónico del servidor (fuente de verdad compartida). */
+async function syncApi(action, payload){
+  if(!API_URL) return;
+  const res = await apiCall(action, payload);
+  if(res && res.projects){
+    state.projects = res.projects;
+    saveState();
+    refreshView();
+  }
+}
+
+function refreshView(){
+  const boardVisible = !document.getElementById("viewBoard").classList.contains("hidden");
+  if(boardVisible && getCurrentProject()){ renderBoard(); }
+  else { renderProjects(); }
+}
+
+function startPolling(){
+  stopPolling();
+  pollTimer = setInterval(async ()=>{
+    if(!API_URL || modalOpenFlag) return;
+    const res = await apiGetState().catch(()=>null);
+    if(res && res.projects){
+      const changed = JSON.stringify(res.projects) !== JSON.stringify(state.projects);
+      if(changed){
+        state.projects = res.projects;
+        saveState();
+        refreshView();
+      }
+    }
+  }, 6000);
+}
+function stopPolling(){ if(pollTimer) clearInterval(pollTimer); pollTimer = null; }
+
+function updateBackendIndicator(){
+  const dot = document.getElementById("backendDot");
+  const label = document.getElementById("backendLabel");
+  if(!dot) return;
+  if(API_URL){ dot.classList.add("connected"); label.textContent = "Backend conectado"; }
+  else { dot.classList.remove("connected"); label.textContent = "Sin backend (local)"; }
+}
+
+function openBackendModal(){
+  const html = `
+    <div class="modal-backdrop" id="backdrop">
+      <div class="modal">
+        <div class="modal-head">
+          <div><h2>Conectar backend</h2><div class="sub">Google Apps Script + Google Sheets</div></div>
+          <button class="modal-close" data-close>✕</button>
+        </div>
+        <div class="modal-body">
+          <p style="font-size:12.5px; color:var(--text-dim); line-height:1.5; margin:0;">
+            Pega aquí la URL de la Web App publicada desde Apps Script (termina en <span class="mono">/exec</span>).
+            Todos los miembros del equipo deben usar la misma URL para ver los mismos datos.
+          </p>
+          <div class="field">
+            <label>URL de la Web App</label>
+            <input type="text" id="fApiUrl" value="${escapeHtml(API_URL)}" placeholder="https://script.google.com/macros/s/AKfycb.../exec">
+          </div>
+          <span class="hint" id="backendTestResult"></span>
+        </div>
+        <div class="modal-foot">
+          ${API_URL ? '<button class="btn btn-ghost" id="btnDisconnect">Desconectar</button>' : ""}
+          <button class="btn btn-ghost" data-close>Cancelar</button>
+          <button class="btn btn-primary" id="btnConnectBackend">Conectar</button>
+        </div>
+      </div>
+    </div>`;
+  mountModal(html);
+
+  document.getElementById("btnConnectBackend").addEventListener("click", async ()=>{
+    const url = document.getElementById("fApiUrl").value.trim();
+    if(!url){ toast("Pega la URL de la Web App."); return; }
+    const resultEl = document.getElementById("backendTestResult");
+    resultEl.textContent = "Probando conexión…";
+    try{
+      const res = await fetch(url + "?action=getState");
+      const data = await res.json();
+      if(!data || !data.projects){ resultEl.textContent = "La URL respondió pero no con el formato esperado."; return; }
+      API_URL = url;
+      localStorage.setItem(API_URL_KEY, url);
+      state.projects = data.projects;
+      saveState();
+      updateBackendIndicator();
+      startPolling();
+      closeModal();
+      refreshView();
+      toast("Backend conectado. Datos sincronizados.");
+    }catch(err){
+      resultEl.textContent = "No se pudo conectar. Verifica la URL y que el acceso sea 'Cualquier usuario'.";
+    }
+  });
+
+  const disconnectBtn = document.getElementById("btnDisconnect");
+  if(disconnectBtn){
+    disconnectBtn.addEventListener("click", ()=>{
+      API_URL = "";
+      localStorage.removeItem(API_URL_KEY);
+      stopPolling();
+      updateBackendIndicator();
+      closeModal();
+      toast("Backend desconectado. Trabajando solo en este navegador.");
+    });
+  }
+}
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){ state.projects = JSON.parse(raw); }
+    else { seedData(); saveState(); }
+  }catch(e){ seedData(); }
+}
+function saveState(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state.projects));
+}
+function uid(prefix){ return prefix + "_" + Math.random().toString(36).slice(2,9); }
+
+function getProject(id){ return state.projects.find(p=>p.id===id); }
+function getCurrentProject(){ return getProject(state.currentProjectId); }
+
+function nextTaskCode(project){
+  project.taskCounter = (project.taskCounter||0)+1;
+  const prefix = project.name.replace(/[^A-Za-z0-9]/g,"").slice(0,3).toUpperCase() || "TSK";
+  return prefix + "-" + String(project.taskCounter).padStart(3,"0");
+}
+
+function addActivity(project, type, message){
+  project.activity = project.activity || [];
+  project.activity.unshift({ id: uid("act"), type, message, ts: Date.now() });
+  if(project.activity.length > 200) project.activity.pop();
+}
+
+/* ============================================================
+   DATOS DE EJEMPLO — Proyecto OVERHAUL
+   Integra el tablero Scrum de gestión (5 fases del proyecto:
+   Inicio, Planificación, Ejecución, Seguimiento y Control, Cierre)
+   aplicado al mantenimiento mayor del motogenerador HE101.
+============================================================ */
+function seedData(){
+  const project = {
+    id: uid("proj"),
+    name: "OVERHAUL",
+    subtitle: "Mantenimiento mayor motogenerador HE101 · MaK 16CM32C — ciclo de vida completo del proyecto",
+    color: "#f2a93b",
+    members: [
+      "Equipo de Interventoría (PO)", "Coordinador de Proyectos (SM)",
+      "Equipo de Planeación y Programación", "Equipo QA/QC", "Equipo HSE",
+      "Equipo de Suministro de Materiales", "Técnicos Mecánicos", "Gerencia de Planta"
+    ],
+    sprints: ["Inicio", "Planificación", "Ejecución", "Seguimiento y Control", "Cierre"],
+    taskCounter: 0,
+    activity: [],
+    tasks: [],
+  };
+
+  // Etiqueta visual corta por rol responsable (según el tablero Scrum de gestión)
+  const ROLE_TAG = { PO:"Interventoría", SM:"Coordinación", PLAN:"Planeación", QAQC:"QA/QC", HSE:"HSE", SUM:"Suministro", TEC:"Técnico", GER:"Gerencia" };
+  // Estado del tablero Scrum -> columna Kanban
+  const STATUS_COL = { "Hecho":"done", "En curso":"progress", "Pendiente":"todo" };
+
+  const SCRUM_PHASES = [
+    { name:"Inicio", cards:[
+      {code:"INI-01", title:"Elaborar el acta de constitución del proyecto (Project Charter)", role:"SM", resp:"Coordinador de Proyectos", plazo:"Semana 1", status:"Hecho",
+        checklist:["Definir objetivos y alcance del proyecto","Identificar patrocinador y equipo core","Establecer criterios de éxito","Aprobar y firmar el acta"]},
+      {code:"INI-02", title:"Identificar y registrar interesados (stakeholders) del mantenimiento", role:"PO", resp:"Equipo de Interventoría", plazo:"Semana 1", status:"Hecho",
+        checklist:["Elaborar matriz de interesados","Clasificar por poder e interés","Definir estrategia de comunicación","Validar matriz con el patrocinador"]},
+      {code:"INI-03", title:"Definir el alcance preliminar del mantenimiento mayor de la unidad HE101", role:"PO", resp:"Jefe de Mantenimiento de Planta", plazo:"Semana 1", status:"En curso",
+        checklist:["Recopilar requerimientos de interventoría","Definir límites del alcance","Documentar exclusiones","Validar alcance con el Jefe de Mantenimiento"]},
+      {code:"INI-04", title:"Revisar historial de fallas y horas de operación del motor MaK 16CM32C", role:"TEC", resp:"Ingeniero de Confiabilidad", plazo:"Semana 1-2", status:"En curso",
+        checklist:["Recopilar reportes de fallas anteriores","Consultar horas de operación acumuladas","Analizar tendencias de desgaste","Elaborar informe de condición"]},
+      {code:"INI-05", title:"Aprobar el proyecto y asignar el presupuesto del mantenimiento mayor", role:"GER", resp:"Gerencia de Planta", plazo:"Semana 2", status:"Pendiente",
+        checklist:["Preparar propuesta de presupuesto","Presentar a gerencia","Obtener aprobación formal","Asignar centro de costos"]},
+    ]},
+    { name:"Planificación", cards:[
+      {code:"PLA-01", title:"Elaborar el Product Backlog del mantenimiento mayor (despiece, inspección, componentes)", role:"PO", resp:"Equipo de Interventoría", plazo:"Semana 2", status:"Pendiente",
+        checklist:["Listar actividades de despiece","Listar actividades de inspección","Listar componentes críticos","Consolidar backlog inicial"]},
+      {code:"PLA-02", title:"Priorizar el Backlog según criticidad de componentes del motor", role:"SM", resp:"PO + Scrum Master", plazo:"Semana 2", status:"Pendiente",
+        checklist:["Evaluar criticidad de cada componente","Aplicar criterios de priorización","Ordenar el backlog","Socializar prioridades con el equipo"]},
+      {code:"PLA-03", title:"Elaborar cronograma y ruta crítica del mantenimiento (Gantt)", role:"PLAN", resp:"Equipo de Planeación y Programación", plazo:"Semana 2-3", status:"Pendiente",
+        checklist:["Definir actividades y duraciones","Establecer dependencias","Identificar ruta crítica","Publicar cronograma"]},
+      {code:"PLA-04", title:"Sprint Planning 1: Desmontaje y diagnóstico de componentes principales", role:"SM", resp:"Development Team", plazo:"Semana 3", status:"Pendiente",
+        checklist:["Revisar backlog priorizado","Estimar esfuerzo de las tareas","Definir objetivo del sprint","Asignar tareas al equipo"]},
+      {code:"PLA-05", title:"Definir el plan de gestión HSE y matriz de riesgos de la intervención", role:"HSE", resp:"Equipo HSE", plazo:"Semana 3", status:"Pendiente",
+        checklist:["Identificar peligros de la intervención","Evaluar y valorar riesgos","Definir controles y EPP requeridos","Elaborar matriz de riesgos"]},
+      {code:"PLA-06", title:"Elaborar el plan de aseguramiento de calidad (QA/QC) del mantenimiento", role:"QAQC", resp:"Equipo QA/QC", plazo:"Semana 3", status:"Pendiente",
+        checklist:["Definir criterios de aceptación","Establecer puntos de inspección","Definir formatos de control de calidad","Aprobar plan con interventoría"]},
+      {code:"PLA-07", title:"Gestionar compra y logística de repuestos críticos (pistones, camisas, cojinetes)", role:"SUM", resp:"Equipo de Suministro de Materiales", plazo:"Semana 3-4", status:"Pendiente",
+        checklist:["Elaborar lista de repuestos críticos","Solicitar cotizaciones a proveedores","Emitir orden de compra","Coordinar logística de entrega"]},
+      {code:"PLA-08", title:"Definir la Definición de Terminado (DoD) por tipo de tarea del mantenimiento", role:"SM", resp:"Development Team + Scrum Master", plazo:"Semana 3", status:"Pendiente",
+        checklist:["Definir criterios de terminado por tipo de tarea","Documentar estándares de calidad","Validar DoD con el equipo","Publicar DoD en el tablero"]},
+    ]},
+    { name:"Ejecución", cards:[
+      {code:"EJE-01", title:"Sprint 1 — Desmontaje del motogenerador HE101", role:"TEC", resp:"Técnicos Mecánicos", plazo:"Semana 4-5", status:"Pendiente",
+        checklist:["Retirar tapas de balancines","Desacoplar generador","Extraer culatas","Etiquetar y almacenar componentes"]},
+      {code:"EJE-02", title:"Sprint 1 — Inspección y medición de componentes (culatas, camisas, cigüeñal)", role:"QAQC", resp:"QA/QC + Técnicos Mecánicos", plazo:"Semana 5", status:"Pendiente",
+        checklist:["Medir camisas","Medir cigüeñal","Inspeccionar bielas","Registrar informe de mediciones"]},
+      {code:"EJE-03", title:"Sprint 2 — Reemplazo de partes desgastadas (pistones, anillos, cojinetes)", role:"TEC", resp:"Técnicos Mecánicos", plazo:"Semana 6-7", status:"Pendiente",
+        checklist:["Retirar pistones desgastados","Instalar pistones nuevos","Instalar anillos","Verificar holguras"]},
+      {code:"EJE-04", title:"Sprint 2 — Overhaul de turbocompresores", role:"TEC", resp:"Técnicos Especializados", plazo:"Semana 7", status:"Pendiente",
+        checklist:["Desarmar turbocompresor","Balancear rotor","Cambiar rodamientos","Rearmar y sellar"]},
+      {code:"EJE-05", title:"Sprint 3 — Montaje y ajuste de componentes principales", role:"TEC", resp:"Técnicos Mecánicos", plazo:"Semana 8", status:"Pendiente",
+        checklist:["Instalar culatas con torque especificado","Montar árbol de levas","Instalar sistema de inyección","Verificar ajustes finales"]},
+      {code:"EJE-06", title:"Sprint 3 — Pruebas de alineación y calibración del motogenerador", role:"TEC", resp:"Ingeniero de Confiabilidad", plazo:"Semana 8-9", status:"Pendiente",
+        checklist:["Alinear acople motor-generador","Calibrar válvulas","Calibrar inyectores","Registrar valores de calibración"]},
+      {code:"EJE-07", title:"Sprint 4 — Pruebas en vacío y con carga de la unidad HE101", role:"TEC", resp:"Operaciones + QA/QC", plazo:"Semana 9", status:"Pendiente",
+        checklist:["Prueba de arranque","Prueba en vacío","Prueba escalonada de carga","Registrar parámetros de operación"]},
+      {code:"EJE-08", title:"Daily Scrum de coordinación en sitio con cuadrillas de trabajo", role:"SM", resp:"Scrum Master", plazo:"Diario", status:"Pendiente",
+        checklist:["Revisar avance del día anterior","Identificar bloqueos","Coordinar actividades del día","Actualizar el tablero"]},
+    ]},
+    { name:"Seguimiento y Control", cards:[
+      {code:"SYC-01", title:"Revisión diaria de avance del tablero (Daily Scrum)", role:"SM", resp:"Scrum Master", plazo:"Diario", status:"Pendiente",
+        checklist:["Verificar tarjetas movidas","Actualizar estados","Identificar retrasos","Comunicar novedades al equipo"]},
+      {code:"SYC-02", title:"Sprint Review con interventoría al cierre de cada Sprint", role:"PO", resp:"Development Team + PO", plazo:"Fin de Sprint", status:"Pendiente",
+        checklist:["Preparar demostración de avances","Presentar resultados del sprint","Recoger retroalimentación","Documentar acuerdos"]},
+      {code:"SYC-03", title:"Sprint Retrospective del equipo de mantenimiento", role:"SM", resp:"Development Team + Scrum Master", plazo:"Fin de Sprint", status:"Pendiente",
+        checklist:["Recopilar percepciones del equipo","Identificar qué funcionó bien","Identificar oportunidades de mejora","Definir acciones de mejora"]},
+      {code:"SYC-04", title:"Control de indicadores HSE (incidentes, permisos de trabajo en caliente/altura)", role:"HSE", resp:"Equipo HSE", plazo:"Continuo", status:"Pendiente",
+        checklist:["Verificar permisos de trabajo vigentes","Registrar incidentes y casi incidentes","Auditar uso de EPP","Reportar indicadores HSE"]},
+      {code:"SYC-05", title:"Control de calidad de repuestos instalados (certificados, tolerancias)", role:"QAQC", resp:"Equipo QA/QC", plazo:"Continuo", status:"Pendiente",
+        checklist:["Revisar certificados de fábrica","Validar tolerancias de montaje","Verificar trazabilidad de repuestos","Firmar acta de conformidad"]},
+      {code:"SYC-06", title:"Seguimiento al cronograma y control de desviaciones", role:"PLAN", resp:"Equipo de Planeación y Programación", plazo:"Semanal", status:"Pendiente",
+        checklist:["Comparar avance real vs. planeado","Identificar desviaciones","Analizar causas","Definir plan de acción correctivo"]},
+      {code:"SYC-07", title:"Gestión de cambios y solicitudes adicionales de alcance", role:"SM", resp:"PO + Scrum Master", plazo:"Según se requiera", status:"Pendiente",
+        checklist:["Registrar solicitud de cambio","Evaluar impacto en alcance y cronograma","Aprobar o rechazar el cambio","Actualizar documentación del proyecto"]},
+    ]},
+    { name:"Cierre", cards:[
+      {code:"CIE-01", title:"Pruebas finales de puesta en marcha de la unidad HE101", role:"TEC", resp:"Operaciones + Ingeniero de Confiabilidad", plazo:"Semana 10", status:"Pendiente",
+        checklist:["Ejecutar arranque final","Verificar parámetros de operación","Validar ausencia de fugas o anomalías","Aprobar puesta en marcha"]},
+      {code:"CIE-02", title:"Entrega formal del mantenimiento a interventoría (acta de aceptación)", role:"PO", resp:"Equipo de Interventoría", plazo:"Semana 10", status:"Pendiente",
+        checklist:["Preparar dossier de entrega","Presentar resultados a interventoría","Firmar acta de aceptación","Archivar documentación"]},
+      {code:"CIE-03", title:"Elaborar el informe final del mantenimiento mayor", role:"SM", resp:"Coordinador de Proyectos", plazo:"Semana 10", status:"Pendiente",
+        checklist:["Consolidar evidencias y mediciones","Redactar informe final","Revisar informe con el equipo","Enviar a interventoría para aprobación"]},
+      {code:"CIE-04", title:"Cierre administrativo y financiero del proyecto", role:"GER", resp:"Gerencia de Planta", plazo:"Semana 10", status:"Pendiente",
+        checklist:["Consolidar costos ejecutados","Conciliar presupuesto vs. ejecutado","Cerrar órdenes de compra","Elaborar informe financiero de cierre"]},
+      {code:"CIE-05", title:"Documentar lecciones aprendidas y retrospectiva final", role:"SM", resp:"Todo el equipo", plazo:"Semana 10", status:"Pendiente",
+        checklist:["Recopilar lecciones aprendidas del equipo","Documentar buenas prácticas","Documentar dificultades encontradas","Publicar informe de lecciones aprendidas"]},
+      {code:"CIE-06", title:"Liberar recursos y cerrar contratos con proveedores", role:"SUM", resp:"Equipo de Suministro de Materiales", plazo:"Semana 10", status:"Pendiente",
+        checklist:["Verificar entregables de proveedores","Liberar personal y equipos","Cerrar contratos y órdenes","Archivar documentación de cierre"]},
+    ]},
+  ];
+
+  let dayOffset = 12;
+  SCRUM_PHASES.forEach(phase=>{
+    phase.cards.forEach(c=>{
+      const items = c.checklist || [];
+      // "Hecho": checklist completo. "En curso": la mitad de las subtareas completadas. "Pendiente": checklist sin iniciar.
+      const halfDone = Math.ceil(items.length/2);
+      const checklist = items.map((text, idx)=>({
+        id: uid("chk"),
+        text,
+        done: c.status==="Hecho" ? true : (c.status==="En curso" ? idx < halfDone : false),
+      }));
+      const task = {
+        id: uid("task"),
+        code: c.code,
+        title: c.title,
+        description: `Actividad de la fase de ${phase.name} del proyecto. Plazo: ${c.plazo}.`,
+        sprint: phase.name,
+        story: "",
+        responsible: c.resp,
+        tags: [ROLE_TAG[c.role] || c.role],
+        checklist,
+        column: STATUS_COL[c.status] || "todo",
+        createdAt: Date.now() - (dayOffset--) * 86400000,
+      };
+      project.tasks.push(task);
+    });
+  });
+  project.taskCounter = project.tasks.length;
+
+  addActivity(project, "create", "Proyecto OVERHAUL creado, integrando las 5 fases del tablero de gestión Scrum (Inicio, Planificación, Ejecución, Seguimiento y Control, Cierre).");
+  state.projects.push(project);
+}
+
+/* ============================================================
+   UTILIDADES
+============================================================ */
+function fmtTime(ts){
+  const d = new Date(ts);
+  return d.toLocaleString("es-CO", { day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit" });
+}
+function initials(name){
+  return (name||"?").split(/\s+/).map(w=>w[0]).slice(0,2).join("").toUpperCase();
+}
+function escapeHtml(str){
+  return (str||"").replace(/[&<>"']/g, m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+}
+function toast(msg){
+  const wrap = document.getElementById("toastWrap");
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.textContent = msg;
+  wrap.appendChild(el);
+  setTimeout(()=>{ el.style.opacity="0"; el.style.transition="opacity .25s"; setTimeout(()=>el.remove(), 260); }, 2600);
+}
+function columnMeta(id){ return COLUMNS.find(c=>c.id===id); }
+function columnColorFor(colId, project){
+  if(colId==="progress") return project.color || "#6e93c7";
+  return columnMeta(colId).hex;
+}
+
+/* ============================================================
+   RELOJ EN TIEMPO REAL
+============================================================ */
+function tickClock(){
+  const now = new Date();
+  document.getElementById("clockTime").textContent = now.toLocaleTimeString("es-CO", { hour12:false });
+  document.getElementById("clockDate").textContent = now.toLocaleDateString("es-CO", { weekday:"short", day:"2-digit", month:"short", year:"numeric" });
+}
+setInterval(tickClock, 1000);
+
+/* ============================================================
+   RENDER: VISTA PROYECTOS
+============================================================ */
+function computeProjectStats(project){
+  const total = project.tasks.length;
+  const done = project.tasks.filter(t=>t.column==="done").length;
+  const pct = total ? Math.round((done/total)*100) : 0;
+  return { total, done, pct };
+}
+
+function renderProjects(){
+  const grid = document.getElementById("projectsGrid");
+  grid.innerHTML = "";
+
+  if(state.projects.length===0){
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg>
+      <div>Aún no tienes proyectos. Crea el primero para comenzar.</div>
+    </div>`;
+  }
+
+  state.projects.forEach(p=>{
+    const { total, pct } = computeProjectStats(p);
+    const card = document.createElement("div");
+    card.className = "project-card";
+    card.style.setProperty("--pcolor", p.color || "#35c7be");
+    card.innerHTML = `
+      <div class="project-card-top">
+        <div>
+          <div class="project-name">${escapeHtml(p.name)}</div>
+          <div class="project-sub">${escapeHtml(p.subtitle||"")}</div>
+        </div>
+        <div class="project-actions">
+          <button class="icon-btn" data-action="edit" title="Editar proyecto">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>
+          </button>
+          <button class="icon-btn" data-action="delete" title="Eliminar proyecto">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="project-meta-row">
+        <div class="project-meta"><b>${total}</b>Tareas</div>
+        <div class="project-meta"><b>${(p.members||[]).length}</b>Miembros</div>
+        <div class="project-meta"><b>${(p.sprints||[]).length}</b>Sprints</div>
+      </div>
+      <div class="project-progress-row">
+        <div class="project-progress-track"><div class="project-progress-fill" style="width:${pct}%"></div></div>
+        <div class="project-progress-pct">${pct}%</div>
+      </div>
+    `;
+    card.addEventListener("click", (e)=>{
+      const actionBtn = e.target.closest("[data-action]");
+      if(actionBtn){
+        e.stopPropagation();
+        if(actionBtn.dataset.action==="edit") openProjectModal(p.id);
+        if(actionBtn.dataset.action==="delete") confirmDeleteProject(p.id);
+        return;
+      }
+      openBoard(p.id);
+    });
+    grid.appendChild(card);
+  });
+
+  const newCard = document.createElement("div");
+  newCard.className = "project-card new-project-card";
+  newCard.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span>Nuevo proyecto</span>`;
+  newCard.addEventListener("click", ()=>openProjectModal(null));
+  grid.appendChild(newCard);
+}
+
+function confirmDeleteProject(id){
+  const p = getProject(id);
+  if(!p) return;
+  openConfirmModal(
+    "Eliminar proyecto",
+    `¿Eliminar el proyecto "${escapeHtml(p.name)}"? Esta acción eliminará también todas sus tarjetas y su historial. No se puede deshacer.`,
+    ()=>{
+      state.projects = state.projects.filter(pr=>pr.id!==id);
+      saveState();
+      renderProjects();
+      toast("Proyecto eliminado.");
+      syncApi("deleteProject", { id });
+    }
+  );
+}
+
+/* ============================================================
+   MODAL: CREAR / EDITAR PROYECTO
+============================================================ */
+function openProjectModal(projectId){
+  const editing = !!projectId;
+  const p = editing ? getProject(projectId) : null;
+
+  const html = `
+    <div class="modal-backdrop" id="backdrop">
+      <div class="modal">
+        <div class="modal-head">
+          <div>
+            <h2>${editing ? "Editar proyecto" : "Nuevo proyecto"}</h2>
+            <div class="sub">${editing ? p.name : "Completa la información del proyecto"}</div>
+          </div>
+          <button class="modal-close" data-close>✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="field">
+            <label>Nombre del proyecto</label>
+            <input type="text" id="fName" value="${editing ? escapeHtml(p.name) : ""}" placeholder="Ej. OVERHAUL">
+          </div>
+          <div class="field">
+            <label>Subtítulo</label>
+            <input type="text" id="fSubtitle" value="${editing ? escapeHtml(p.subtitle||"") : ""}" placeholder="Ej. Mantenimiento mayor motogenerador HE201">
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>Color del proyecto</label>
+              <input type="color" id="fColor" value="${editing ? p.color : "#35c7be"}">
+            </div>
+          </div>
+          <div class="field">
+            <label>Miembros (separados por coma)</label>
+            <input type="text" id="fMembers" value="${editing ? escapeHtml((p.members||[]).join(", ")) : ""}" placeholder="Ej. Interventoría, Planeación, HSE">
+          </div>
+          <div class="field">
+            <label>Sprints (separados por coma)</label>
+            <input type="text" id="fSprints" value="${editing ? escapeHtml((p.sprints||[]).join(", ")) : ""}" placeholder="Ej. Sprint 1, Sprint 2, Sprint 3">
+          </div>
+        </div>
+        <div class="modal-foot">
+          ${editing ? '<button class="btn btn-danger" id="btnDeleteFromModal">Eliminar</button>' : ""}
+          <button class="btn btn-ghost" data-close>Cancelar</button>
+          <button class="btn btn-primary" id="btnSaveProject">${editing ? "Guardar cambios" : "Crear proyecto"}</button>
+        </div>
+      </div>
+    </div>`;
+  mountModal(html);
+
+  document.getElementById("btnSaveProject").addEventListener("click", ()=>{
+    const name = document.getElementById("fName").value.trim();
+    if(!name){ toast("El nombre del proyecto es obligatorio."); return; }
+    const subtitle = document.getElementById("fSubtitle").value.trim();
+    const color = document.getElementById("fColor").value;
+    const members = document.getElementById("fMembers").value.split(",").map(s=>s.trim()).filter(Boolean);
+    const sprints = document.getElementById("fSprints").value.split(",").map(s=>s.trim()).filter(Boolean);
+
+    if(editing){
+      p.name = name; p.subtitle = subtitle; p.color = color; p.members = members; p.sprints = sprints;
+      addActivity(p, "edit", `Proyecto editado: ${name}`);
+      toast("Proyecto actualizado.");
+      saveState();
+      closeModal();
+      renderProjects();
+      syncApi("updateProject", { id:p.id, name, subtitle, color, members, sprints });
+    } else {
+      const np = { id:uid("proj"), name, subtitle, color, members, sprints, taskCounter:0, tasks:[], activity:[] };
+      addActivity(np, "create", `Proyecto creado: ${name}`);
+      state.projects.push(np);
+      toast("Proyecto creado.");
+      saveState();
+      closeModal();
+      renderProjects();
+      syncApi("createProject", { name, subtitle, color, members, sprints });
+    }
+  });
+
+  if(editing){
+    document.getElementById("btnDeleteFromModal").addEventListener("click", ()=>{
+      closeModal();
+      confirmDeleteProject(projectId);
+    });
+  }
+}
+
+/* ============================================================
+   MODAL DE CONFIRMACIÓN GENÉRICO
+============================================================ */
+function openConfirmModal(title, message, onConfirm){
+  const html = `
+    <div class="modal-backdrop" id="backdrop">
+      <div class="modal" style="max-width:420px;">
+        <div class="modal-head"><h2>${title}</h2><button class="modal-close" data-close>✕</button></div>
+        <div class="modal-body"><p style="font-size:13.5px; color:var(--text-dim); line-height:1.5;">${message}</p></div>
+        <div class="modal-foot">
+          <button class="btn btn-ghost" data-close>Cancelar</button>
+          <button class="btn btn-danger" id="btnConfirmYes">Confirmar</button>
+        </div>
+      </div>
+    </div>`;
+  mountModal(html);
+  document.getElementById("btnConfirmYes").addEventListener("click", ()=>{ closeModal(); onConfirm(); });
+}
+
+/* ============================================================
+   MODAL: NUEVA TARJETA
+============================================================ */
+function openCardModal(columnId){
+  const project = getCurrentProject();
+  const sprintOptions = (project.sprints||[]).map(s=>`<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+  const html = `
+    <div class="modal-backdrop" id="backdrop">
+      <div class="modal modal-wide">
+        <div class="modal-head">
+          <div><h2>Añadir tarjeta</h2><div class="sub">Columna: ${columnMeta(columnId).name}</div></div>
+          <button class="modal-close" data-close>✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="field">
+            <label>Título</label>
+            <input type="text" id="cTitle" placeholder="Ej. Montaje de culatas">
+          </div>
+          <div class="field">
+            <label>Descripción</label>
+            <textarea id="cDesc" placeholder="Describe la actividad…"></textarea>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>Sprint</label>
+              <select id="cSprint"><option value="">Sin sprint</option>${sprintOptions}</select>
+            </div>
+            <div class="field">
+              <label>Responsable(s)</label>
+              <input type="text" id="cResp" placeholder="Ej. Técnicos Mecánicos">
+            </div>
+          </div>
+          <div class="field">
+            <label>Historia de usuario / referencia (opcional)</label>
+            <input type="text" id="cStory" placeholder="Ej. Como técnico quiero...">
+          </div>
+          <div class="field">
+            <label>Etiquetas (separadas por coma, opcional)</label>
+            <input type="text" id="cTags" placeholder="Ej. Motor, Crítico">
+          </div>
+          <div class="field">
+            <label>Checklist de subtareas (una por línea)</label>
+            <textarea id="cChecklist" placeholder="Retirar tapas de balancines&#10;Desacoplar generador&#10;Extraer culatas"></textarea>
+            <span class="hint">Cada línea se convertirá en un elemento del checklist.</span>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-ghost" data-close>Cancelar</button>
+          <button class="btn btn-primary" id="btnSaveCard">Crear tarjeta</button>
+        </div>
+      </div>
+    </div>`;
+  mountModal(html);
+
+  document.getElementById("btnSaveCard").addEventListener("click", ()=>{
+    const title = document.getElementById("cTitle").value.trim();
+    if(!title){ toast("El título es obligatorio."); return; }
+    const description = document.getElementById("cDesc").value.trim();
+    const sprint = document.getElementById("cSprint").value;
+    const responsible = document.getElementById("cResp").value.trim();
+    const story = document.getElementById("cStory").value.trim();
+    const tags = document.getElementById("cTags").value.split(",").map(s=>s.trim()).filter(Boolean);
+    const checklistTexts = document.getElementById("cChecklist").value.split("\n").map(s=>s.trim()).filter(Boolean);
+    const checklist = checklistTexts.map(t=>({id:uid("chk"), text:t, done:false}));
+
+    const task = {
+      id: uid("task"),
+      code: nextTaskCode(project),
+      title, description, sprint, responsible, story, tags, checklist,
+      column: columnId,
+      createdAt: Date.now(),
+    };
+    project.tasks.push(task);
+    addActivity(project, "create", `Tarjeta creada: [${task.code}] ${title}`);
+    saveState();
+    closeModal();
+    renderBoard();
+    toast("Tarjeta creada.");
+    syncApi("createTask", { projectId: project.id, title, description, sprint, responsible, story, tags, checklist: checklistTexts, column: columnId });
+  });
+}
+
+/* ============================================================
+   MODAL: DETALLE DE TARJETA
+============================================================ */
+function openDetailModal(taskId){
+  const project = getCurrentProject();
+  const task = project.tasks.find(t=>t.id===taskId);
+  if(!task) return;
+
+  const isDone = task.column === "done";
+  const doneCount = task.checklist.filter(c=>c.done).length;
+  const pct = task.checklist.length ? Math.round((doneCount/task.checklist.length)*100) : 0;
+
+  const checklistHtml = task.checklist.map((item)=>`
+    <label class="checklist-item ${item.done?"checked":""}">
+      <input type="checkbox" data-id="${item.id||''}" ${item.done?"checked":""} ${isDone?"disabled":""}>
+      <span>${escapeHtml(item.text)}</span>
+    </label>
+  `).join("") || `<span class="hint">Esta tarjeta no tiene subtareas.</span>`;
+
+  const statusOptsHtml = COLUMNS.map(c=>{
+    const active = c.id===task.column;
+    const bg = columnColorFor(c.id, project);
+    return `<button class="status-opt ${active?"active":""}" data-col="${c.id}" style="${active?`background:${bg}; border-color:${bg};`:""}">${c.name}</button>`;
+  }).join("");
+
+  const tagsHtml = (task.tags||[]).map(t=>`<span class="tag-pill">${escapeHtml(t)}</span>`).join("") || `<span class="hint">Sin etiquetas</span>`;
+
+  const html = `
+    <div class="modal-backdrop" id="backdrop">
+      <div class="modal modal-wide">
+        <div class="modal-head">
+          <div>
+            <h2>${escapeHtml(task.title)}</h2>
+            <div class="sub mono">${task.code} · ${escapeHtml(task.sprint||"Sin sprint")}</div>
+          </div>
+          <button class="modal-close" data-close>✕</button>
+        </div>
+        <div class="modal-body">
+          <p style="font-size:13px; color:var(--text-dim); line-height:1.5; margin:0;">${escapeHtml(task.description||"Sin descripción.")}</p>
+
+          <div class="detail-meta-grid">
+            <div><div class="k">Responsable</div><div class="v">${escapeHtml(task.responsible||"Sin asignar")}</div></div>
+            <div><div class="k">Historia / referencia</div><div class="v">${escapeHtml(task.story||"—")}</div></div>
+          </div>
+
+          <div>
+            <label style="font-size:11.5px; font-weight:600; color:var(--text-dim); text-transform:uppercase; letter-spacing:.4px;">Etiquetas</label>
+            <div class="card-tags" style="margin-top:8px;">${tagsHtml}</div>
+          </div>
+
+          <div>
+            <label style="font-size:11.5px; font-weight:600; color:var(--text-dim); text-transform:uppercase; letter-spacing:.4px;">Progreso</label>
+            <div class="detail-progress-row" style="margin-top:8px;">
+              <div class="detail-progress-track"><div class="detail-progress-fill" id="detailProgressFill" style="width:${pct}%"></div></div>
+              <div class="detail-progress-pct" id="detailProgressPct">${pct}%</div>
+            </div>
+          </div>
+
+          <div>
+            <label style="font-size:11.5px; font-weight:600; color:var(--text-dim); text-transform:uppercase; letter-spacing:.4px;">Checklist de subtareas</label>
+            <div class="checklist-wrap ${isDone?"checklist-locked":""}" id="checklistWrap" style="margin-top:8px;">${checklistHtml}</div>
+            ${isDone ? '<span class="hint">La tarjeta está en "Hecho": mueve la tarjeta a otra columna para volver a editar el checklist.</span>' : ""}
+          </div>
+
+          <div>
+            <label style="font-size:11.5px; font-weight:600; color:var(--text-dim); text-transform:uppercase; letter-spacing:.4px;">Mover a columna</label>
+            <div class="status-select-row" id="statusRow" style="margin-top:8px;">${statusOptsHtml}</div>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-danger" id="btnDeleteCard">Eliminar tarjeta</button>
+          <button class="btn btn-ghost" data-close>Cerrar</button>
+        </div>
+      </div>
+    </div>`;
+  mountModal(html);
+
+  document.getElementById("checklistWrap").querySelectorAll('input[type=checkbox]').forEach(cb=>{
+    cb.addEventListener("change", ()=>{
+      const chkId = cb.dataset.id;
+      const item = task.checklist.find(c=>c.id===chkId);
+      if(!item) return;
+      item.done = cb.checked;
+      cb.closest(".checklist-item").classList.toggle("checked", cb.checked);
+      const dc = task.checklist.filter(c=>c.done).length;
+      const total = task.checklist.length;
+      const newPct = total ? Math.round((dc/total)*100) : 0;
+      document.getElementById("detailProgressFill").style.width = newPct+"%";
+      document.getElementById("detailProgressPct").textContent = newPct+"%";
+      if(total && dc===total){
+        addActivity(project, "checklist", `Checklist completado: [${task.code}] ${task.title}`);
+      }
+      saveState();
+      renderBoard();
+      syncApi("toggleChecklist", { projectId: project.id, taskId: task.id, checklistId: chkId, done: cb.checked });
+    });
+  });
+
+  document.getElementById("statusRow").querySelectorAll(".status-opt").forEach(btn=>{
+    btn.addEventListener("click", ()=>{
+      const newCol = btn.dataset.col;
+      moveTask(task.id, newCol);
+      closeModal();
+    });
+  });
+
+  document.getElementById("btnDeleteCard").addEventListener("click", ()=>{
+    closeModal();
+    openConfirmModal("Eliminar tarjeta", `¿Eliminar la tarjeta "${escapeHtml(task.title)}"? Esta acción no se puede deshacer.`, ()=>{
+      project.tasks = project.tasks.filter(t=>t.id!==task.id);
+      addActivity(project, "delete", `Tarjeta eliminada: [${task.code}] ${task.title}`);
+      saveState();
+      renderBoard();
+      toast("Tarjeta eliminada.");
+      syncApi("deleteTask", { projectId: project.id, taskId: task.id });
+    });
+  });
+}
+
+function moveTask(taskId, newColumn){
+  const project = getCurrentProject();
+  const task = project.tasks.find(t=>t.id===taskId);
+  if(!task || task.column===newColumn) return;
+  const fromName = columnMeta(task.column).name;
+  const toName = columnMeta(newColumn).name;
+  task.column = newColumn;
+  if(newColumn==="done"){
+    task.checklist.forEach(c=>c.done=true);
+  }
+  addActivity(project, "move", `[${task.code}] movida de "${fromName}" a "${toName}"`);
+  saveState();
+  renderBoard();
+  toast(`Tarjeta movida a "${toName}".`);
+  syncApi("moveTask", { projectId: project.id, taskId, newColumn });
+}
+
+/* ============================================================
+   MODAL: helpers de montaje
+============================================================ */
+function mountModal(html){
+  document.getElementById("modalRoot").innerHTML = html;
+  modalOpenFlag = true;
+  const backdrop = document.getElementById("backdrop");
+  backdrop.addEventListener("click", (e)=>{ if(e.target===backdrop) closeModal(); });
+  document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click", closeModal));
+  document.addEventListener("keydown", escCloseOnce);
+}
+function escCloseOnce(e){ if(e.key==="Escape"){ closeModal(); } }
+function closeModal(){
+  document.getElementById("modalRoot").innerHTML = "";
+  modalOpenFlag = false;
+  document.removeEventListener("keydown", escCloseOnce);
+}
+
+/* ============================================================
+   RENDER: TABLERO KANBAN
+============================================================ */
+let filters = { search:"", sprint:"__all__" };
+
+function openBoard(projectId){
+  state.currentProjectId = projectId;
+  filters = { search:"", sprint:"__all__" };
+  document.getElementById("viewProjects").classList.add("hidden");
+  document.getElementById("viewBoard").classList.remove("hidden");
+  document.getElementById("activityFab").classList.remove("hidden");
+  renderBoard();
+}
+function backToProjects(){
+  state.currentProjectId = null;
+  document.getElementById("viewBoard").classList.add("hidden");
+  document.getElementById("viewProjects").classList.remove("hidden");
+  document.getElementById("activityFab").classList.add("hidden");
+  document.getElementById("activityPanel").classList.remove("open");
+  renderProjects();
+}
+
+function renderBoard(){
+  const project = getCurrentProject();
+  if(!project){ backToProjects(); return; }
+
+  document.getElementById("boardTitle").textContent = project.name;
+  document.getElementById("boardSub").textContent = project.subtitle || "";
+  document.getElementById("boardColorDot").style.setProperty("--pcolor", project.color || "#35c7be");
+  document.getElementById("boardColorDot").style.background = project.color || "#35c7be";
+
+  renderSprintFilter(project);
+  renderStatsStrip(project);
+  renderColumns(project);
+  renderActivity(project);
+}
+
+function renderSprintFilter(project){
+  const sel = document.getElementById("sprintFilter");
+  const current = filters.sprint;
+  sel.innerHTML = `<option value="__all__">Todos los sprints</option>` +
+    (project.sprints||[]).map(s=>`<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+  sel.value = current;
+}
+
+function renderStatsStrip(project){
+  const counts = { todo:0, progress:0, review:0, done:0 };
+  project.tasks.forEach(t=> counts[t.column]++ );
+  const total = project.tasks.length;
+  const globalPct = total ? Math.round((counts.done/total)*100) : 0;
+
+  const strip = document.getElementById("statsStrip");
+  strip.innerHTML = `
+    <div class="stat-chip"><div class="n" style="color:var(--st-todo)">${counts.todo}</div><div class="l">Por hacer</div></div>
+    <div class="stat-chip"><div class="n" style="color:${project.color||'#6e93c7'}">${counts.progress}</div><div class="l">En progreso</div></div>
+    <div class="stat-chip"><div class="n" style="color:var(--st-review)">${counts.review}</div><div class="l">En revisión</div></div>
+    <div class="stat-chip"><div class="n" style="color:var(--st-done)">${counts.done}</div><div class="l">Completadas</div></div>
+    <div class="stat-chip global"><div class="n">${globalPct}%</div><div class="l">Avance global</div></div>
+  `;
+}
+
+function taskMatchesFilters(t){
+  const q = filters.search.trim().toLowerCase();
+  const matchesSearch = !q || t.title.toLowerCase().includes(q) || t.code.toLowerCase().includes(q);
+  const matchesSprint = filters.sprint==="__all__" || t.sprint===filters.sprint;
+  return matchesSearch && matchesSprint;
+}
+
+function renderColumns(project){
+  const board = document.getElementById("boardCols");
+  board.innerHTML = "";
+  const total = project.tasks.length;
+
+  COLUMNS.forEach(col=>{
+    const colTasks = project.tasks.filter(t=>t.column===col.id);
+    const visibleTasks = colTasks.filter(taskMatchesFilters);
+    const share = total ? Math.round((colTasks.length/total)*100) : 0;
+    const accent = columnColorFor(col.id, project);
+
+    const colEl = document.createElement("div");
+    colEl.className = "column";
+    colEl.dataset.column = col.id;
+    colEl.innerHTML = `
+      <div class="column-head">
+        <div class="column-head-top">
+          <div class="column-title"><span class="col-dot" style="background:${accent}"></span>${col.name}</div>
+          <div class="column-count">${colTasks.length}</div>
+        </div>
+        <div class="column-progress-track"><div class="column-progress-fill" style="width:${share}%; background:${accent}"></div></div>
+        <div class="column-pct">${share}% del tablero</div>
+      </div>
+      <div class="cards-list" data-column="${col.id}"></div>
+      <button class="add-card-btn" data-add="${col.id}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+        Añadir tarjeta
+      </button>
+    `;
+
+    const list = colEl.querySelector(".cards-list");
+    visibleTasks.forEach(t=> list.appendChild(renderCard(t, project, col)) );
+    if(colTasks.length && !visibleTasks.length){
+      const emptyMsg = document.createElement("div");
+      emptyMsg.className = "hint";
+      emptyMsg.style.padding = "8px 4px";
+      emptyMsg.textContent = "Sin coincidencias con el filtro actual.";
+      list.appendChild(emptyMsg);
+    }
+
+    // Drag & drop nativo
+    list.addEventListener("dragover", (e)=>{ e.preventDefault(); colEl.classList.add("dragover"); });
+    list.addEventListener("dragleave", ()=> colEl.classList.remove("dragover"));
+    list.addEventListener("drop", (e)=>{
+      e.preventDefault();
+      colEl.classList.remove("dragover");
+      const taskId = e.dataTransfer.getData("text/plain");
+      if(taskId) moveTask(taskId, col.id);
+    });
+
+    colEl.querySelector("[data-add]").addEventListener("click", ()=> openCardModal(col.id) );
+
+    board.appendChild(colEl);
+  });
+}
+
+function renderCard(task, project, col){
+  const accent = columnColorFor(col.id, project);
+  const doneCount = task.checklist.filter(c=>c.done).length;
+  const totalChecks = task.checklist.length;
+  const checkPct = totalChecks ? Math.round((doneCount/totalChecks)*100) : 0;
+
+  const card = document.createElement("div");
+  card.className = "card";
+  card.draggable = true;
+  card.style.setProperty("--ccolor", accent);
+  card.innerHTML = `
+    <div class="card-top">
+      <span class="card-code mono">${task.code}</span>
+      <span class="card-status-pill" style="background:${accent}">${col.name}</span>
+    </div>
+    <div class="card-title">${escapeHtml(task.title)}</div>
+    ${task.description ? `<div class="card-desc">${escapeHtml(task.description)}</div>` : ""}
+    ${task.tags && task.tags.length ? `<div class="card-tags">${task.tags.map(t=>`<span class="tag-pill">${escapeHtml(t)}</span>`).join("")}</div>` : ""}
+    ${totalChecks ? `
+      <div class="card-checklist-mini">
+        <div class="card-checklist-track"><div class="card-checklist-fill" style="width:${checkPct}%"></div></div>
+        <span class="card-checklist-txt mono">${doneCount}/${totalChecks}</span>
+      </div>` : ""
+    }
+    <div class="card-bottom">
+      <span class="card-sprint mono">${escapeHtml(task.sprint||"—")}</span>
+      <div class="card-resp">
+        <span class="avatar">${initials(task.responsible)}</span>
+        <span class="card-resp-name">${escapeHtml(task.responsible||"Sin asignar")}</span>
+      </div>
+    </div>
+  `;
+
+  card.addEventListener("dragstart", (e)=>{
+    card.classList.add("dragging");
+    e.dataTransfer.setData("text/plain", task.id);
+  });
+  card.addEventListener("dragend", ()=> card.classList.remove("dragging") );
+  card.addEventListener("click", ()=> openDetailModal(task.id) );
+
+  return card;
+}
+
+/* ============================================================
+   PANEL DE ACTIVIDAD
+============================================================ */
+const ACT_COLORS = { create:"#35c7be", move:"#5b8def", checklist:"#27ae60", delete:"#e15b4b", edit:"#f2a93b" };
+function renderActivity(project){
+  const list = document.getElementById("activityList");
+  const acts = project.activity || [];
+  list.innerHTML = acts.length ? acts.map(a=>`
+    <div class="activity-item">
+      <span class="activity-dot" style="background:${ACT_COLORS[a.type]||'#8993a6'}"></span>
+      <div>
+        <div class="activity-msg">${escapeHtml(a.message)}</div>
+        <div class="activity-time mono">${fmtTime(a.ts)}</div>
+      </div>
+    </div>
+  `).join("") : `<div class="hint">Sin actividad registrada todavía.</div>`;
+
+  const badge = document.getElementById("activityBadge");
+  if(acts.length){ badge.textContent = acts.length>99?"99+":acts.length; badge.classList.remove("hidden"); }
+  else{ badge.classList.add("hidden"); }
+}
+
+/* ============================================================
+   EXPORTACIÓN A EXCEL (SheetJS)
+============================================================ */
+function exportProjectToXlsx(){
+  const project = getCurrentProject();
+  if(!project) return;
+  if(typeof XLSX === "undefined"){ toast("No se pudo cargar la librería de exportación."); return; }
+
+  const { total, done, pct } = computeProjectStats(project);
+  const counts = { todo:0, progress:0, review:0, done:0 };
+  project.tasks.forEach(t=> counts[t.column]++ );
+
+  // Hoja 1: Resumen
+  const wsResumen = XLSX.utils.aoa_to_sheet([
+    ["Resumen del proyecto"],
+    [],
+    ["Nombre", project.name],
+    ["Subtítulo", project.subtitle||""],
+    ["Color", project.color||""],
+    ["Miembros", (project.members||[]).join(", ")],
+    ["Sprints", (project.sprints||[]).join(", ")],
+    [],
+    ["Total de tareas", total],
+    ["Por hacer", counts.todo],
+    ["En progreso", counts.progress],
+    ["En revisión", counts.review],
+    ["Completadas", counts.done],
+    ["Avance global (%)", pct],
+  ]);
+  wsResumen["!cols"] = [{wch:22},{wch:50}];
+
+  // Hoja 2: Tablero completo
+  const boardRows = [["Código","Título","Descripción","Sprint","Historia/Referencia","Responsable","Etiquetas","Columna","Progreso checklist (%)","Creado"]];
+  project.tasks.forEach(t=>{
+    const dc = t.checklist.filter(c=>c.done).length;
+    const tp = t.checklist.length ? Math.round((dc/t.checklist.length)*100) : 0;
+    boardRows.push([
+      t.code, t.title, t.description||"", t.sprint||"", t.story||"", t.responsible||"",
+      (t.tags||[]).join(", "), columnMeta(t.column).name, tp, new Date(t.createdAt).toLocaleString("es-CO")
+    ]);
+  });
+  const wsBoard = XLSX.utils.aoa_to_sheet(boardRows);
+  wsBoard["!cols"] = [{wch:12},{wch:32},{wch:40},{wch:20},{wch:34},{wch:22},{wch:22},{wch:14},{wch:12},{wch:18}];
+
+  // Hoja 3: Checklist detallado
+  const checkRows = [["Código tarjeta","Título tarjeta","Subtarea","Completada"]];
+  project.tasks.forEach(t=>{
+    t.checklist.forEach(c=> checkRows.push([t.code, t.title, c.text, c.done?"Sí":"No"]) );
+  });
+  const wsCheck = XLSX.utils.aoa_to_sheet(checkRows);
+  wsCheck["!cols"] = [{wch:12},{wch:32},{wch:40},{wch:12}];
+
+  // Hoja 4: Avance por sprint
+  const sprintMap = {};
+  project.tasks.forEach(t=>{
+    const s = t.sprint || "Sin sprint";
+    if(!sprintMap[s]) sprintMap[s] = { total:0, done:0 };
+    sprintMap[s].total++;
+    if(t.column==="done") sprintMap[s].done++;
+  });
+  const sprintRows = [["Sprint","Total tareas","Completadas","Avance (%)"]];
+  Object.entries(sprintMap).forEach(([s,v])=>{
+    sprintRows.push([s, v.total, v.done, v.total? Math.round((v.done/v.total)*100):0]);
+  });
+  const wsSprint = XLSX.utils.aoa_to_sheet(sprintRows);
+  wsSprint["!cols"] = [{wch:26},{wch:14},{wch:14},{wch:14}];
+
+  // Hoja 5: Historial de actividad
+  const actRows = [["Fecha y hora","Tipo","Mensaje"]];
+  (project.activity||[]).slice().reverse().forEach(a=>{
+    actRows.push([new Date(a.ts).toLocaleString("es-CO"), a.type, a.message]);
+  });
+  const wsAct = XLSX.utils.aoa_to_sheet(actRows);
+  wsAct["!cols"] = [{wch:20},{wch:14},{wch:60}];
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, wsResumen, "Resumen");
+  XLSX.utils.book_append_sheet(wb, wsBoard, "Tablero completo");
+  XLSX.utils.book_append_sheet(wb, wsCheck, "Checklist detallado");
+  XLSX.utils.book_append_sheet(wb, wsSprint, "Avance por sprint");
+  XLSX.utils.book_append_sheet(wb, wsAct, "Historial de actividad");
+
+  const filename = `${project.name.replace(/[^A-Za-z0-9]/g,"_")}_export.xlsx`;
+  XLSX.writeFile(wb, filename);
+  toast("Excel exportado correctamente.");
+}
+
+/* ============================================================
+   EVENTOS GLOBALES
+============================================================ */
+document.getElementById("btnNewProject").addEventListener("click", ()=> openProjectModal(null) );
+document.getElementById("btnBackProjects").addEventListener("click", backToProjects);
+document.getElementById("btnExportXls").addEventListener("click", exportProjectToXlsx);
+document.getElementById("btnBackendModal").addEventListener("click", openBackendModal);
+
+document.getElementById("searchInput").addEventListener("input", (e)=>{
+  filters.search = e.target.value;
+  renderColumns(getCurrentProject());
+});
+document.getElementById("sprintFilter").addEventListener("change", (e)=>{
+  filters.sprint = e.target.value;
+  renderColumns(getCurrentProject());
+});
+document.getElementById("btnAllSprints").addEventListener("click", ()=>{
+  filters.sprint = "__all__";
+  document.getElementById("sprintFilter").value = "__all__";
+  renderColumns(getCurrentProject());
+});
+
+document.getElementById("activityFab").addEventListener("click", ()=>{
+  document.getElementById("activityPanel").classList.add("open");
+});
+document.getElementById("btnCloseActivity").addEventListener("click", ()=>{
+  document.getElementById("activityPanel").classList.remove("open");
+});
+
+/* ============================================================
+   INIT
+============================================================ */
+async function init(){
+  loadState();          // pinta al instante con la copia local (caché / semilla)
+  tickClock();
+  renderProjects();
+  updateBackendIndicator();
+
+  if(API_URL){
+    const res = await apiGetState().catch(()=>null);
+    if(res && res.projects){
+      state.projects = res.projects;
+      saveState();
+      refreshView();
+    } else {
+      toast("No se pudo sincronizar con el backend al iniciar. Mostrando datos locales.");
+    }
+    startPolling();
+  }
+}
+init();
+</script>
+</body>
+</html>
